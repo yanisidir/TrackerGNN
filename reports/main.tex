@@ -1,0 +1,278 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\graphicspath{{../figures/}}
+
+\title{\textbf{TrackerGNN: First Graph Learning Studies for TrackML Charged-Particle Tracking}}
+\author{Yanis Idir}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+TrackerGNN is a compact HEP/ML project studying graph neural networks for
+charged-particle tracking with TrackML detector hits. This report summarizes the
+current portfolio-stage workflow: TrackML event inspection, detector geometry
+visualization, sparse candidate graph construction, classical edge-classification
+baselines, and first PyTorch Geometric EdgeGNN models. On the first sparse graph
+from event \texttt{event000001080}, the task is highly imbalanced: only
+1.04\% of candidate edges are true same-particle edges. A geometry-based Random
+Forest baseline is extremely strong, while the first GNN variants recover many
+true edges but still produce too many false positives. The result is a useful
+starting point for future edge-aware architectures, threshold studies, hard
+negative mining, and graph-construction scans.
+\end{abstract}
+
+\section{Introduction}
+
+Charged-particle tracking is one of the central reconstruction problems at
+collider experiments. Given a large set of detector hits, the goal is to recover
+the charged-particle trajectories that produced them. TrackerGNN studies this
+problem using graph-based machine learning: hits become nodes, candidate
+geometric relations become edges, and edge classifiers are trained to identify
+which pairs of hits are compatible with the same particle trajectory.
+
+This report is intentionally concise. It documents the current state of the
+project rather than presenting a final tracking algorithm.
+
+\section{Physics Motivation}
+
+At the HL-LHC, high pileup will increase tracker occupancy and make pattern
+recognition increasingly combinatorial \cite{apollinari2017hllhc,cms2017phase2tracker}.
+Tracking algorithms must reject a large number of fake hit combinations while
+preserving high efficiency for real charged particles. Graph neural networks are
+well matched to this setting because they can operate on sparse detector graphs
+and learn local compatibility rules between hits \cite{ju2020exatrkx}.
+
+\section{TrackML Dataset}
+
+The project uses TrackML-style event files \cite{amrouche2020trackml}. Each
+event contains four CSV tables:
+
+\begin{itemize}
+    \item \texttt{hits.csv}: reconstructed hit positions and detector identifiers;
+    \item \texttt{particles.csv}: simulated particle kinematics and production points;
+    \item \texttt{truth.csv}: hit-to-particle assignments used for supervision;
+    \item \texttt{cells.csv}: lower-level sensor-cell readout associated with hits.
+\end{itemize}
+
+The current benchmark event is \texttt{event000001080}.
+
+\section{Detector Geometry Visualization}
+
+Before graph construction, TrackerGNN visualizes the detector hit cloud and a
+small set of truth trajectories. Figure~\ref{fig:event_views} shows the
+transverse $x$--$y$ view and the $r$--$z$ view. Gray points are all detector
+hits; colored lines are representative truth particles with many associated
+hits.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{event_xy.png}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{event_rz.png}
+    \end{minipage}
+    \caption{Detector hit geometry for \texttt{event000001080}. Left: $x$--$y$
+    view. Right: $r$--$z$ view.}
+    \label{fig:event_views}
+\end{figure}
+
+\section{Sparse Graph Construction}
+
+The first graph builder filters to hits belonging to particles with at least six
+truth-linked hits, then caps the selected hit set at 5000 nodes. Hits are sorted
+by detector radius, and directed candidate edges are formed only from an inner
+hit to a larger-radius hit. Candidate edges are accepted using simple geometric
+cuts:
+
+\begin{equation}
+\Delta r < 200~\mathrm{mm}, \quad |\Delta \phi| < 0.2, \quad |\Delta z| < 300~\mathrm{mm},
+\end{equation}
+
+with at most 16 outgoing candidate edges per hit. An edge is labeled positive if
+both endpoints have the same nonzero \texttt{particle\_id}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Sparse graph statistics for \texttt{event000001080}.}
+    \label{tab:graph_stats}
+    \begin{tabular}{lr}
+        \toprule
+        Quantity & Value \\
+        \midrule
+        Nodes & 5000 \\
+        Candidate edges & 73623 \\
+        Positive edges & 765 \\
+        Positive fraction & 1.04\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Edge Features}
+
+The classical baselines use explicit geometric edge features:
+
+\begin{equation}
+\Delta r,\quad |\Delta\phi|,\quad \Delta z,\quad d_{3D},\quad
+r_{\mathrm{inner}},\quad r_{\mathrm{outer}},\quad
+z_{\mathrm{inner}},\quad z_{\mathrm{outer}}.
+\end{equation}
+
+These features encode much of the local helical compatibility information in the
+first sparse graph. Later GNN variants also concatenate normalized versions of
+these features into the final edge-classifier MLP.
+
+\section{Classical Edge Classification Baselines}
+
+Three scikit-learn baselines were trained on the geometric edge features:
+Logistic Regression, Random Forest, and Gradient Boosting. Because the problem
+is strongly imbalanced, precision, recall, F1, and average precision are more
+informative than accuracy alone.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{baseline_edge_roc.png}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{baseline_edge_pr.png}
+    \end{minipage}
+    \caption{Classical edge-classification baselines. Left: ROC curves. Right:
+    precision-recall curves.}
+    \label{fig:baseline_curves}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Classical baseline results on the test edge set.}
+    \label{tab:baseline_results}
+    \begin{tabular}{lrr}
+        \toprule
+        Model & F1 & Average precision \\
+        \midrule
+        Logistic Regression & 0.5278 & 0.7148 \\
+        Random Forest & 0.9737 & 0.9959 \\
+        Gradient Boosting & 0.9563 & 0.9812 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{EdgeGNN Architecture}
+
+The first neural model uses PyTorch Geometric \cite{fey2019pyg} and GraphSAGE
+message passing \cite{hamilton2017graphsage}. The model builds node embeddings
+with two SAGEConv layers and ReLU activations. Candidate edges are classified by
+an MLP applied to the concatenated source and target node embeddings. A later
+variant additionally concatenates the explicit geometric edge-feature vector to
+the edge MLP input.
+
+\section{Class Imbalance Discussion}
+
+The sparse graph contains only 765 positive edges out of 73623 total edges. This
+severe imbalance makes threshold choice and loss design central. The first GNN
+used weighted binary cross entropy, which encouraged high recall but led to many
+false positives at the default threshold of 0.5. Threshold scanning improved the
+operating point slightly, with the best F1 near a threshold of 0.66.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.65\linewidth]{edge_gnn_threshold_scan.png}
+    \caption{Decision-threshold scan for the first EdgeGNN.}
+    \label{fig:threshold_scan}
+\end{figure}
+
+\section{Results}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{edge_gnn_roc.png}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{edge_gnn_pr.png}
+    \end{minipage}
+    \caption{First EdgeGNN performance. Left: ROC curve. Right:
+    precision-recall curve.}
+    \label{fig:edge_gnn_curves}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Current GNN results at the default threshold.}
+    \label{tab:gnn_results}
+    \begin{tabular}{lrr}
+        \toprule
+        Model & F1 & Average precision \\
+        \midrule
+        First EdgeGNN & 0.1286 & 0.0682 \\
+        EdgeGNN with edge features & 0.1278 & 0.0780 \\
+        Balanced negative sampling EdgeGNN & 0.1263 & 0.0694 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The Random Forest baseline is far stronger than the first GNN variants on this
+graph. This is an important result: the candidate graph and labels are not
+impossible, but the current GNN architecture does not yet exploit the geometry
+as effectively as the classical feature-based model.
+
+\section{Discussion}
+
+The first sparse graph is useful precisely because it exposes the core
+difficulty. The edge classifier sees a very large number of plausible-looking
+fake edges and a small number of true ones. Classical models trained directly on
+pairwise geometry perform extremely well, suggesting that the graph cuts encode
+strong local structure. The first GNN variants, however, are still limited: they
+recover many true edges but produce too many false positives.
+
+This does not mean the GNN direction is unpromising. It means that the current
+architecture is too simple. In particular, geometric edge information should
+likely enter message passing itself, not only the final edge classifier.
+
+\section{Future Work}
+
+\begin{itemize}
+    \item Add edge-aware message passing, interaction networks, or graph
+    attention layers.
+    \item Tune thresholds separately for each trained GNN checkpoint.
+    \item Add hard-negative mining for fake edges that pass tight geometry cuts.
+    \item Scan graph-construction cuts and candidate-edge density.
+    \item Evaluate multiple TrackML events and report stability across detector
+    regions and particle kinematics.
+    \item Convert high-confidence edge predictions into track candidates and
+    evaluate tracking efficiency, fake rate, and duplicate rate.
+\end{itemize}
+
+\section{Conclusion}
+
+TrackerGNN now contains a complete first tracking-GNN workflow: TrackML loading,
+event visualization, sparse graph construction, classical edge baselines, GNN
+edge classifiers, threshold scanning, and result documentation. The current
+lesson is clear and useful: geometry-driven classical baselines are very strong
+on the first sparse graph, while the initial GNNs need more edge-aware modeling
+and better treatment of hard negatives. This establishes a solid portfolio-grade
+foundation for the next round of tracking studies.
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}

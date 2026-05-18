@@ -1,0 +1,28 @@
+\begin{thebibliography}{1}
+
+\bibitem{amrouche2020trackml}
+Sabrina Amrouche et~al.
+\newblock {The Tracking Machine Learning Challenge: Accuracy Phase}.
+\newblock In {\em The NeurIPS '18 Competition}, The Springer Series on
+  Challenges in Machine Learning, pages 231--264. Springer, 2020.
+
+\bibitem{ju2020exatrkx}
+Xiangyang Ju et~al.
+\newblock {Graph Neural Networks for Particle Reconstruction in High Energy
+  Physics Detectors}.
+\newblock {\em Proceedings of the 19th International Workshop on Advanced
+  Computing and Analysis Techniques in Physics Research}, 2020.
+
+\bibitem{fey2019pyg}
+Matthias Fey and Jan~E. Lenssen.
+\newblock {Fast Graph Representation Learning with PyTorch Geometric}.
+\newblock In {\em ICLR Workshop on Representation Learning on Graphs and
+  Manifolds}, 2019.
+
+\bibitem{hamilton2017graphsage}
+William~L. Hamilton, Rex Ying, and Jure Leskovec.
+\newblock {Inductive Representation Learning on Large Graphs}.
+\newblock In {\em Advances in Neural Information Processing Systems},
+  volume~30, 2017.
+
+\end{thebibliography}
