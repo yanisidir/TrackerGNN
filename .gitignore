@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.python-version
+
+# Virtual environments and local config
+.env
+.venv/
+venv/
+env/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Data and generated artifacts
+data/raw/
+data/processed/
+*.root
+*.csv
+*.h5
+*.hdf5
+*.npy
+*.npz
+*.pt
+*.pth
+
+# Reports and experiment outputs
+reports/*.html
+reports/*.aux
+reports/*.log
+reports/*.out
+reports/*.bbl
+reports/*.blg
+reports/*.toc
+wandb/
+runs/
+lightning_logs/
+
+# System/editor files
+.DS_Store
+.idea/
+.vscode/
