@@ -37,6 +37,7 @@ wandb/
 runs/
 lightning_logs/
 slides/
+docs/
 
 # LaTeX generated files
 *.aux
