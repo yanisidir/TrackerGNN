@@ -36,6 +36,21 @@ reports/*.toc
 wandb/
 runs/
 lightning_logs/
+slides/
+
+# LaTeX generated files
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.nav
+*.snm
+*.vrb
 
 # System/editor files
 .DS_Store
